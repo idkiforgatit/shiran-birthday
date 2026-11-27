@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>יום הולדת שמח, שירן</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23202124'/%3E%3Cpath d='M18 39h28v7H18zM22 30h20v8H22zM27 20h10v9H27z' fill='white'/%3E%3C/svg%3E"/>
+<meta property="og:title" content="יום הולדת שמח, שירן"/>
+<meta property="og:description" content="A private birthday greeting made for you."/>
+<meta property="og:image" content="https://birthday-greeter.vercel.app/og.jpg"/>
+<meta property="og:site_name" content="Birthday Buddy"/>
+<meta name="theme-color" content="#05070a"/>
+<meta name="robots" content="noindex"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&family=Cinzel:wght@600&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  background: #05070a;
+  font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  overflow: hidden;
+  transition: background 1.9s ease;
+}
+body.lit { background: radial-gradient(120% 85% at 50% 20%, #FFF6DA 0%, #FFE7C2 46%, #EFCB98 100%); }
+body.reading { background: #0a0806; overflow-y: auto; }
+
+/* ── Movement I ───────────────────────────────────────────────────────── */
+#stage {
+  position: fixed; inset: 0; z-index: 20;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 5vh 18px 4vh;
+  transition: transform 1.6s cubic-bezier(.7,0,.25,1), opacity 1.15s ease, filter 1.2s ease;
+}
+body.reading #stage { transform: translateY(-62vh) scale(.88); opacity: 0; filter: blur(6px); pointer-events: none; }
+
+#vignette {
+  position: fixed; inset: 0; z-index: 30; pointer-events: none;
+  background: radial-gradient(60% 46% at 50% 46%, transparent 0%, rgba(0,0,0,.8) 74%, #000 100%);
+  opacity: 1; transition: opacity 2s ease;
+}
+body.lit #vignette { opacity: 0; }
+body.reading #vignette { opacity: .95; }
+/* The browser's own permission prompt is the only UI during this moment. */
+body.awaiting-permission #vignette { background: #000; opacity: 1; transition: none; }
+body.awaiting-permission #motes { opacity: 0; }
+
+/* Dust adrift in the dark, gone once the lights are up. */
+#motes { position: fixed; inset: 0; z-index: 25; pointer-events: none; opacity: .85; transition: opacity 1.6s ease; }
+body.lit #motes { opacity: 0; }
+.mote { position: absolute; border-radius: 50%; background: rgba(255,214,150,.55); filter: blur(.6px); animation: drift linear infinite; }
+@keyframes drift {
+  0%   { transform: translate3d(0,0,0); opacity: 0; }
+  12%  { opacity: .75; }
+  88%  { opacity: .45; }
+  100% { transform: translate3d(18px,-62vh,0); opacity: 0; }
+}
+
+/* Warm light thrown by the candle itself, not a generic white flash.
+   left/bottom/width are set inline per cake — each photo's wick sits
+   somewhere different, measured from that cake's own pixels. */
+#bloom {
+  position: absolute; width: 78%; height: 60%;
+  transform: translate(-50%, 50%);
+  border-radius: 50%; pointer-events: none; z-index: 1;
+  background: radial-gradient(circle,
+    rgba(255,214,140,.62) 0%, rgba(255,182,86,.30) 26%, rgba(255,160,60,.10) 48%, transparent 68%);
+  opacity: 0; filter: blur(4px);
+  transition: opacity 1.9s ease; will-change: opacity;
+}
+body.lit #bloom { opacity: .9; }
+
+#flash {
+  position: fixed; inset: 0; z-index: 40; pointer-events: none; opacity: 0;
+  background: radial-gradient(42% 32% at 50% 44%, #fff 0%, rgba(255,226,168,.62) 38%, transparent 70%);
+}
+#flash.go { animation: flare 1.25s ease-out forwards; }
+@keyframes flare { 0%{opacity:0} 12%{opacity:1} 100%{opacity:0} }
+
+/* The wrap must not clip: the candlelight spills well past the cake, and a
+   hidden overflow here cut it into a visible rectangle. */
+#cakeWrap { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; position: relative; }
+#cakeWrap::after {
+  content: ''; position: absolute; width: min(90vw, 560px); aspect-ratio: 1;
+  border-radius: 50%; pointer-events: none; z-index: 0; opacity: 0;
+  background: radial-gradient(circle, rgba(255,224,157,.50) 0%, rgba(255,174,66,.18) 35%, transparent 68%);
+  filter: blur(10px); transform: scale(.72);
+}
+body.lit #cakeWrap::after { animation: candleHalo 3.8s ease-in-out infinite; }
+@keyframes candleHalo { 0%,100% { opacity:.38; transform:scale(.82); } 50% { opacity:.78; transform:scale(1.04); } }
+/* Shrink-wrapped to the photo itself (not a fixed width box), so a cake shot
+   in a taller, narrower frame than the others — the cupcake, candle and all —
+   is bounded by height as well as width instead of blowing past the viewport
+   and landing off-center on short mobile screens. */
+.cake-holder {
+  position: relative; display: inline-block; opacity: 0; transform: scale(.92);
+  transition: opacity 1.8s ease, transform 2s cubic-bezier(.2,.8,.3,1), filter 1.5s ease;
+}
+.cake-holder.in { opacity: 1; transform: none; animation: cakeFloat 4.8s ease-in-out 2s infinite; }
+.cake-holder.manual-fallback { cursor: pointer; }
+@keyframes cakeFloat { 0%,100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+.cake-holder .cake-photo {
+  display: block; width: auto; height: auto;
+  max-width: min(78vw, 380px); max-height: 52vh;
+  user-select: none; -webkit-user-select: none; -webkit-user-drag: none;
+  -webkit-touch-callout: none; touch-action: manipulation;
+  position: relative; z-index: 2;
+}
+.cake-holder.dim { filter: brightness(.18) saturate(.2) contrast(.92); }
+
+/* Real filmed flame footage, screen-blended onto the candle photo so its own
+   near-black backdrop drops out and only the fire remains — a real light
+   source, not a simulated one. */
+#flame {
+  position: absolute; width: 15%;
+  transform: translate(-50%, 8%);
+  mix-blend-mode: screen; z-index: 3; pointer-events: none;
+  transition: opacity .5s ease;
+  -webkit-mask-image: radial-gradient(ellipse 42% 46% at 50% 55%, #000 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse 42% 46% at 50% 55%, #000 55%, transparent 100%);
+}
+body.lit #flame { animation: flameGlow 1.45s ease-in-out infinite; }
+@keyframes flameGlow { 0%,100% { opacity:.88; filter:brightness(.95) saturate(1); } 50% { opacity:1; filter:brightness(1.25) saturate(1.22); } }
+.blown #flame, .blown #bloom { opacity: 0; }
+
+#holdRing {
+  position: absolute; width: 13%; aspect-ratio: 1;
+  transform: translate(-50%, -50%); z-index: 4;
+  border-radius: 50%; pointer-events: none; opacity: 0;
+}
+#holdRing svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+#holdRing circle { fill: none; stroke: rgba(255,214,150,.85); stroke-width: 3; stroke-dasharray: 126; stroke-dashoffset: 126; }
+.holding #holdRing { opacity: 1; }
+
+#smoke {
+  position: absolute; width: 40px; height: 90px;
+  transform: translate(-50%, -20%); z-index: 3; opacity: 0; pointer-events: none;
+}
+#smoke .wisp { position: absolute; left: 50%; bottom: 0; width: 10px; height: 10px; border-radius: 50%; background: rgba(210,205,200,.55); filter: blur(4px); }
+.blown #smoke { opacity: 1; animation: smokeFade 1.8s ease-out forwards; }
+.blown #smoke .wisp { animation: smokeRise 1.6s ease-out forwards; }
+.blown .cake-photo { animation: cakeAfterglow 1.35s ease-out forwards; }
+@keyframes cakeAfterglow { 0% { filter:brightness(1.1) saturate(1.16); } 100% { filter:brightness(1) saturate(1); } }
+#smoke .wisp:nth-child(2) { animation-delay: .12s !important; }
+#smoke .wisp:nth-child(3) { animation-delay: .24s !important; }
+@keyframes smokeRise { 0% { transform: translate(-50%,0) scale(.6); opacity: .7; } 100% { transform: translate(-70%,-80px) scale(2.2); opacity: 0; } }
+@keyframes smokeFade { 0% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* The name tracks in rather than simply appearing. */
+.name {
+  font-family: 'Cinzel', Georgia, serif; font-weight: 600; text-transform: uppercase;
+  font-size: clamp(13px, 3.4vw, 17px); text-align: center; margin: 0;
+  color: #9c8a62; letter-spacing: 15px; opacity: 0;
+  transition: opacity 1.7s ease, letter-spacing 2s cubic-bezier(.2,.8,.3,1), color 1.5s ease;
+}
+.name.in { opacity: 1; letter-spacing: 5px; }
+body.lit .name { color: #6b5836; }
+
+/* ── The invitation: a rule and small caps, not a plastic button ──────── */
+#invite {
+  opacity: 0; transform: translateY(38px); pointer-events: none;
+  transition: opacity 1.2s ease, transform 1.4s cubic-bezier(.16,.84,.3,1);
+  background: none; border: 0; padding: 12px 6px 0; cursor: pointer;
+  font: inherit; color: inherit; -webkit-tap-highlight-color: transparent;
+}
+#invite.in { opacity: 1; transform: none; pointer-events: auto; }
+#invite .word {
+  display: block; font-family: 'Cinzel', Georgia, serif; font-weight: 600;
+  font-size: clamp(11px, 2.9vw, 13px); letter-spacing: 4.5px; text-transform: uppercase;
+  color: #6b5836; transition: letter-spacing .5s ease, color .3s ease;
+}
+#invite .rule { display: block; height: 1px; margin: 12px auto 0; width: 0; background: linear-gradient(90deg, transparent, rgba(120,80,35,.75), transparent); transition: width 1.2s ease .4s; }
+#invite.in .rule { width: 200px; }
+#invite:hover .word { letter-spacing: 6px; }
+#invite:active .word { color: #3b2412; }
+
+.wish-hint { margin-top: 10px; opacity: 0; transition: opacity 1s ease; font-family: 'Cinzel', Georgia, serif; font-size: 10px; letter-spacing: 2.6px; text-transform: uppercase; color: #8a6f4a; }
+.wish-hint.in { opacity: .85; }
+.wish-hint.waiting { animation: wishPulse 1.8s ease-in-out infinite; }
+@keyframes wishPulse { 0%,100% { opacity: .85; } 50% { opacity: .4; } }
+
+#voiceRow { margin-top: 15px; height: 14px; display: flex; align-items: center; justify-content: center; gap: 7px; opacity: 0; transition: opacity 1s ease; }
+#voiceRow.in { opacity: .9; }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 13px; }
+.bars i { width: 2px; height: 3px; border-radius: 2px; background: #b0743a; }
+#voiceRow.on .bars i { animation: eq .9s ease-in-out infinite; }
+.bars i:nth-child(2){animation-delay:.14s}.bars i:nth-child(3){animation-delay:.28s}
+.bars i:nth-child(4){animation-delay:.42s}.bars i:nth-child(5){animation-delay:.56s}
+#voiceRow:not(.on) .bars { visibility: hidden; }
+@keyframes eq { 0%,100%{height:3px} 50%{height:13px} }
+.voice-note { font-family: 'Cinzel', Georgia, serif; font-size: 10px; letter-spacing: 2.6px; text-transform: uppercase; color: #8a6f4a; }
+
+/* ── Movement II ──────────────────────────────────────────────────────── */
+#scroll {
+  position: relative; z-index: 50;
+  transform: translateY(100vh);
+  transition: transform 2.2s cubic-bezier(.16,.84,.26,1);
+  padding: 11vh 14px 14vh; min-height: 100vh;
+}
+body.reading #scroll { transform: none; }
+body.reading .parchment { animation: parchmentLand .85s cubic-bezier(.18,.9,.28,1) both; }
+@keyframes parchmentLand { from { opacity:0; transform:translateY(34px) rotateX(9deg); filter:blur(5px); } to { opacity:1; transform:none; filter:none; } }
+
+.parchment {
+  position: relative; max-width: 560px; margin: 0 auto;
+  padding: clamp(36px, 7vw, 56px) clamp(24px, 6vw, 46px) clamp(32px, 6vw, 48px);
+  color: #3b2412;
+  background-color: #f6e3ba;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.22'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='0.5'/%3E%3C/svg%3E"),
+    radial-gradient(120% 80% at 50% 0%, rgba(255,250,235,.55), transparent 62%),
+    radial-gradient(95% 75% at 6% 100%, rgba(168,116,52,.30), transparent 58%),
+    radial-gradient(95% 75% at 97% 18%, rgba(168,116,52,.26), transparent 58%),
+    linear-gradient(180deg, #f9e9c6 0%, #f0dcae 45%, #e7cf9c 100%);
+  background-blend-mode: soft-light, overlay, normal, multiply, multiply, normal;
+  box-shadow:
+    inset 0 0 70px rgba(140,92,38,.34),
+    inset 0 0 16px rgba(105,64,22,.42),
+    0 0 120px rgba(255,190,100,.20),
+    0 34px 70px rgba(0,0,0,.6);
+  clip-path: polygon(
+    0% 1.2%, 3% 0.3%, 12% 1%, 26% 0.2%, 41% 1.1%, 58% 0.3%, 74% 1.2%, 88% 0.4%, 97% 1%, 100% 0.4%,
+    99.4% 14%, 100% 32%, 99.3% 51%, 100% 68%, 99.5% 86%, 100% 99.4%,
+    92% 99%, 78% 99.8%, 62% 99%, 45% 99.9%, 29% 99.1%, 14% 99.8%, 4% 99%, 0% 99.6%,
+    0.6% 82%, 0% 64%, 0.7% 47%, 0% 29%, 0.6% 15%
+  );
+}
+.parchment::after { content: ''; position: absolute; inset: 11px; border: 1px solid rgba(120,80,35,.32); pointer-events: none; }
+
+/* Its contents settle in after the paper has arrived. */
+.parchment > * { opacity: 0; transform: translateY(14px); transition: opacity 1.1s ease, transform 1.2s cubic-bezier(.2,.8,.3,1); }
+body.reading .parchment > * { opacity: 1; transform: none; }
+body.reading .letter-body{ transition-delay: 1.4s; }
+
+
+.letter-body {
+  font-family: 'IM Fell English', Georgia, serif;
+  font-size: clamp(17px, 4.3vw, 20px); line-height: 1.9;
+  white-space: pre-wrap; margin: 0;
+}
+/* The body reveals itself word by word, so it must not also fade in as a
+   block — that would hide the words doing their own work. */
+.parchment > .letter-body { opacity: 1; transform: none; transition: none; }
+
+/* Each word arrives out of a warm bloom and settles into ink. */
+.w { opacity: 0; }
+body.reading .w { animation: wordIn 1.05s cubic-bezier(.22,.85,.3,1) forwards; }
+@keyframes wordIn {
+  0%   { opacity: 0; filter: blur(8px);
+         text-shadow: 0 0 28px rgba(255,224,160,1), 0 0 56px rgba(255,184,84,.9); }
+  45%  { opacity: 1; filter: blur(0);
+         text-shadow: 0 0 20px rgba(255,216,142,.85), 0 0 38px rgba(255,180,80,.5); }
+  100% { opacity: 1; filter: blur(0);
+         text-shadow: 0 0 0 rgba(255,214,140,0); }
+}
+
+/* Opening capital, pulled out explicitly so the per-word spans can't break it
+   the way ::first-letter would. */
+.cap {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 3.2em; line-height: .8; float: left;
+  padding: 8px 11px 0 0; color: #7a3f16;
+}
+
+.signoff { margin-top: 38px; text-align: right; font-family: 'IM Fell English', Georgia, serif; font-style: italic; font-size: clamp(20px, 5vw, 25px); color: #5a2f10; }
+.signoff span { font-family: 'Cinzel', Georgia, serif; font-style: normal; letter-spacing: 3px; text-transform: uppercase; font-size: 10px; color: #8a6f4a; display: block; margin-bottom: 5px; }
+
+.tail { text-align: center; margin: 40px auto 0; opacity: 0; transition: opacity 1.2s ease 3.2s; }
+body.reading .tail { opacity: .55; }
+.tail p { font-family: 'Cinzel', Georgia, serif; font-size: 10px; letter-spacing: 2.6px; text-transform: uppercase; color: #7d6a4f; margin: 0; }
+
+/* A quiet nudge when the letter runs past the fold. */
+#cue {
+  position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+  z-index: 60; pointer-events: none; opacity: 0; transition: opacity .9s ease;
+  font-family: 'Cinzel', Georgia, serif; font-size: 15px; color: rgba(255,214,150,.75);
+  animation: nudge 2.4s ease-in-out infinite;
+}
+#cue.in { opacity: 1; }
+@keyframes nudge { 0%,100%{transform:translateX(-50%) translateY(0)} 50%{transform:translateX(-50%) translateY(6px)} }
+
+#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 45; overflow: hidden; }
+.dot { position: absolute; top: -24px; width: 9px; height: 14px; border-radius: 2px; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(115vh) rotate(var(--spin)); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dot, .mote, #cue { display: none; }
+  #vignette { display: none; }
+  body { background: radial-gradient(120% 85% at 50% 20%, #FFF6DA 0%, #FFE7C2 46%, #EFCB98 100%); }
+  .cake-holder { opacity: 1 !important; transform: none !important; filter: none !important; }
+  #invite, .name { opacity: 1 !important; transform: none !important; letter-spacing: 5px !important; }
+  #stage, #scroll { transition: none; }
+  .parchment > * { opacity: 1 !important; transform: none !important; transition: none !important; }
+}
+
+/* Reference-led product finish: the cake and message carry the emotion. The
+   surrounding UI follows shipped invitation apps—flat, quiet and direct. */
+body { background: #000; transition: background .35s ease; }
+body.lit, body.reading { background: #F7F6F3; }
+#stage { padding: max(28px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); transition: opacity .35s ease, transform .35s ease; }
+body.reading #stage { transform: translateY(-12px); opacity: 0; filter: none; }
+#vignette { background: #000; transition: opacity .25s ease; }
+#motes, #flash, #confetti, #bloom, #cakeWrap::after { display: none !important; }
+.cake-holder.in { animation: none; }
+.cake-holder.dim { filter: brightness(.22) saturate(.35); }
+.name {
+  font-family: 'Nunito', sans-serif; font-weight: 800; text-transform: none;
+  font-size: clamp(24px, 7vw, 34px); letter-spacing: 0; color: #202124;
+  transition: opacity .35s ease;
+}
+.name.in { letter-spacing: 0; }
+body.lit .name { color: #202124; }
+#invite {
+  margin-top: 14px; padding: 14px 22px; min-width: 180px;
+  background: #202124; border: 0; border-radius: 14px; color: #fff;
+  transition: opacity .3s ease, transform .3s ease, background .15s ease;
+}
+#invite:active { background: #000; }
+#invite .word {
+  font-family: 'Nunito', sans-serif; font-size: 15px; font-weight: 800;
+  letter-spacing: 0; text-transform: none; color: #fff;
+}
+#invite:hover .word { letter-spacing: 0; }
+#invite .rule { display: none; }
+.wish-hint, .voice-note {
+  font-family: 'Nunito', sans-serif; font-size: 13px; font-weight: 700;
+  letter-spacing: 0; text-transform: none; color: #73777D;
+}
+#voiceRow { margin-top: 10px; }
+.bars i { background: #73777D; }
+#scroll {
+  transition: transform .45s cubic-bezier(.2,.8,.3,1);
+  padding: max(24px, env(safe-area-inset-top)) 16px max(48px, env(safe-area-inset-bottom));
+  min-height: 100vh;
+}
+body.reading .parchment { animation: none; }
+.parchment {
+  max-width: 620px; padding: clamp(28px, 7vw, 52px) clamp(22px, 6vw, 44px);
+  color: #202124; background: #FFFFFF; background-image: none;
+  border: 1px solid #E2E0DB; border-radius: 22px; box-shadow: none; clip-path: none;
+}
+.parchment::after { display: none; }
+.parchment > *, body.reading .parchment > * { opacity: 1; transform: none; transition: none; }
+.letter-body {
+  font-family: 'Nunito', sans-serif; font-size: clamp(17px, 4.3vw, 20px);
+  font-weight: 600; line-height: 1.65;
+}
+.w, body.reading .w { opacity: 1; animation: none; }
+.cap {
+  font-family: inherit; font-size: inherit; line-height: inherit; float: none;
+  padding: 0; color: inherit;
+}
+.signoff {
+  margin-top: 32px; text-align: left; font-family: 'Nunito', sans-serif;
+  font-style: normal; font-size: 16px; font-weight: 800; color: #202124;
+}
+.signoff span {
+  font-family: 'Nunito', sans-serif; font-style: normal; letter-spacing: 0;
+  text-transform: none; font-size: 12px; font-weight: 700; color: #73777D;
+}
+.tail { margin-top: 24px; transition: opacity .3s ease .2s; }
+.tail p { font-family: 'Nunito', sans-serif; font-size: 12px; letter-spacing: 0; text-transform: none; color: #73777D; }
+#cue { color: #73777D; animation: none; }
+
+@media (max-height: 620px) {
+  #stage { padding-top: 18px; padding-bottom: 16px; }
+  .name { font-size: 22px; }
+  .cake-holder .cake-photo { max-height: 48vh; }
+  #invite { margin-top: 8px; padding: 12px 20px; }
+  .wish-hint { margin-top: 6px; }
+}
+
+/* Cinematic birthday reveal. The browser permission sheet appears over pure
+   black; only after it resolves does the photographed room become visible. */
+body, body.lit, body.reading { background: #000; }
+body.awaiting-permission #stage { visibility: hidden; }
+#stage {
+  isolation: isolate;
+  background: #0b0705 url('images/birthday-room-v2.png') center center / cover no-repeat;
+  padding: max(44px, env(safe-area-inset-top)) 18px max(30px, env(safe-area-inset-bottom));
+}
+#stage::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0,0,0,.22), transparent 35%, rgba(0,0,0,.18));
+}
+body:not(.lit):not(.reading) #stage { opacity: 0; filter: brightness(0); }
+/* First beat: let the birthday title land in the room before the cake reveal. */
+body.title-beat:not(.lit):not(.reading) #stage { opacity:1; filter:brightness(1); }
+body.title-beat #vignette { opacity:0; }
+body.title-beat .cake-holder, body.title-beat .table-letter { visibility:hidden; }
+body.lit #stage { animation: roomReveal .8s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes roomReveal {
+  from { opacity: 0; filter: brightness(0); transform: scale(1.035); }
+  to { opacity: 1; filter: brightness(1); transform: none; }
+}
+#vignette { background: #000; }
+body.lit #vignette { opacity: 0; }
+#motes, #confetti, #bloom, #cakeWrap::after { display: none !important; }
+#flash { background: rgba(255,232,178,.62); }
+.cake-holder { top:clamp(12px, 2.5vh, 24px); transform:none; transition:opacity .45s ease, filter .6s ease; }
+.cake-holder.in { animation: none; }
+.cake-holder.dim { filter: brightness(.25) saturate(.45); }
+.cake-holder .cake-photo {
+  max-width: min(82vw, 390px); max-height: 50vh;
+  filter: sepia(.07) saturate(.94) brightness(.96) drop-shadow(0 28px 28px rgba(0,0,0,.58));
+}
+.cake-holder::after {
+  content: ''; position: absolute; z-index: 1; left: 50%; bottom: -1.5%;
+  width: 76%; height: 7%; transform: translateX(-50%); border-radius: 50%;
+  /* A tight, dark contact patch stops the cutout reading as if it floats
+     above the photographed table. The transparent cake stays above it. */
+  background: radial-gradient(ellipse at center, rgba(10,4,1,.86) 0 32%, rgba(16,7,2,.58) 54%, transparent 78%);
+  filter: blur(6px); pointer-events: none;
+}
+.cake-classic .cake-photo {
+  max-width: min(82vw, 390px); max-height: 50vh;
+  filter: sepia(.07) saturate(.94) brightness(.96) drop-shadow(0 8px 7px rgba(8,3,1,.75));
+}
+.cake-classic { top: clamp(58px, 8vh, 72px); }
+.cake-classic::after {
+  /* The classic PNG carries transparent pixels under its visible base.
+     Put its contact shadow at the visible base, not the image boundary. */
+  bottom: -1%; width: 76%; height: 7%;
+  background: radial-gradient(ellipse at center, rgba(10,4,1,.9) 0 32%, rgba(16,7,2,.6) 54%, transparent 78%);
+  filter: blur(6px);
+}
+/* A physical beat: a hand lights the wick before the recipient makes a wish. */
+#lightingHand {
+  position:absolute; z-index:8; width:min(130vw,1180px); opacity:0;
+  pointer-events:none; transform:translate(-11%,89.8%) translate(120vw,-160px) rotate(-3deg);
+  transform-origin:11% 10.2%; filter:drop-shadow(0 20px 18px rgba(0,0,0,.45));
+}
+body.candle-unlit #flame, body.candle-lighting #flame { opacity:0 !important; animation:none; }
+body.candle-unlit #invite, body.candle-lighting #invite { opacity:0 !important; pointer-events:none; }
+body.candle-lighting #lightingHand { animation:lightCandleHand 2.45s cubic-bezier(.18,.82,.2,1) both; }
+@keyframes lightCandleHand {
+  0% { opacity:0; transform:translate(-11%,89.8%) translate(120vw,-160px) rotate(-3deg); }
+  18% { opacity:1; transform:translate(-11%,89.8%) translate(28vw,-74px) rotate(-1.5deg); }
+  46% { opacity:1; transform:translate(-11%,89.8%) translate(0,-18px) rotate(0); }
+  68% { opacity:1; transform:translate(-11%,89.8%) translate(0,0) rotate(0); }
+  100% { opacity:0; transform:translate(-11%,89.8%) translate(125vw,-130px) rotate(-4deg); }
+}
+/* The instant the match reaches the wick, the small flare sells the ignition. */
+#wickSpark { position:absolute; z-index:6; width:104px; aspect-ratio:1; opacity:0; pointer-events:none; transform:translate(-50%,50%) scale(.25); border-radius:50%; background:radial-gradient(circle,rgba(255,251,213,1) 0 8%,rgba(255,184,53,.92) 19%,rgba(255,117,20,.32) 44%,transparent 70%); filter:blur(.5px); }
+body.candle-lighting.candle-struck #flame { opacity:1 !important; animation:flameIgnite .62s cubic-bezier(.14,.9,.24,1) both; }
+body.candle-struck #wickSpark { animation:wickSpark .68s ease-out both; }
+@keyframes flameIgnite { 0%{opacity:0;filter:brightness(2.4) saturate(1.7)} 62%{opacity:1;filter:brightness(1.9) saturate(1.45)} 100%{opacity:1;filter:brightness(1.08) saturate(1.08)} }
+@keyframes wickSpark { 0%{opacity:0;transform:translate(-50%,50%) scale(.18)} 28%{opacity:1;transform:translate(-50%,50%) scale(1.15)} 100%{opacity:0;transform:translate(-50%,50%) scale(1.65)} }
+.cake-cupcake { top:clamp(48px,6.5vh,60px); }
+.cake-cupcake .cake-photo { max-width: min(58vw, 245px); max-height: 49vh; filter: sepia(.06) saturate(.92) brightness(.92) drop-shadow(0 5px 7px rgba(0,0,0,.74)); }
+.cake-cupcake::after { width: 66%; height: 7%; bottom: -1%; }
+.cake-sprinkle { top:clamp(48px,6.5vh,60px); }
+.cake-sprinkle .cake-photo { max-width: min(68vw, 315px); max-height: 50vh; filter: sepia(.05) saturate(.9) brightness(.94) drop-shadow(0 5px 7px rgba(0,0,0,.72)); }
+.cake-sprinkle::after { width: 72%; height: 8%; bottom:-1.5%; }
+/* The newer photo cutouts are deliberately generous transparent canvases so
+   their flame has room to breathe. Their visible bottoms therefore differ.
+   These measured sizes and offsets put each actual cake base on the same
+   photographed table plane, while the per-cake contact patch sits under the
+   visible cake rather than under the transparent edge of its PNG. */
+.cake-strawberry-shortcake { top:clamp(50px,9.2vh,83px); }
+.cake-strawberry-shortcake .cake-photo { width:450px; max-width:min(90vw,450px); }
+.cake-strawberry-shortcake::after { bottom:1.9%; width:72%; }
+
+.cake-black-forest { top:clamp(76px,12.5vh,113px); }
+.cake-black-forest .cake-photo { width:380px; max-width:min(84vw,380px); }
+.cake-black-forest::after { bottom:1.8%; width:75%; }
+
+.cake-lavender-heart { top:clamp(90px,14.3vh,129px); }
+.cake-lavender-heart .cake-photo { width:370px; max-width:min(82vw,370px); }
+.cake-lavender-heart::after { bottom:4.9%; width:76%; }
+
+.cake-lemon-meringue { top:clamp(90px,15.3vh,138px); }
+.cake-lemon-meringue .cake-photo { width:350px; max-width:min(78vw,350px); }
+.cake-lemon-meringue::after { bottom:5%; width:78%; }
+
+.cake-red-velvet { top:clamp(78px,13.9vh,125px); }
+.cake-red-velvet .cake-photo { width:390px; max-width:min(86vw,390px); }
+.cake-red-velvet::after { bottom:6.3%; width:76%; }
+
+.cake-macaron-party { top:clamp(54px,8.9vh,80px); }
+.cake-macaron-party .cake-photo { width:430px; max-width:min(88vw,430px); }
+.cake-macaron-party::after { bottom:-.8%; width:72%; }
+
+.cake-galaxy-mirror { top:clamp(84px,13.4vh,121px); }
+.cake-galaxy-mirror .cake-photo { width:385px; max-width:min(85vw,385px); }
+.cake-galaxy-mirror::after { bottom:4%; width:76%; }
+.name {
+  margin: 0; color: #fff2cf; opacity: 0; text-align: center;
+  font-family: 'Cinzel', Georgia, serif; font-size: clamp(34px, 10vw, 54px);
+  font-weight: 700; line-height: .98; letter-spacing: -1px; text-transform: none;
+  text-shadow: 0 3px 18px rgba(0,0,0,.78), 0 0 28px rgba(235,178,73,.28);
+  transition: opacity .45s ease, transform .7s cubic-bezier(.2,.9,.25,1.15);
+  transform: scale(.84) translateY(12px);
+}
+.name::before {
+  content: attr(data-birthday); display: block; margin-bottom: 7px;
+  font-family: 'Nunito', sans-serif; font-size: 13px; font-weight: 800;
+  letter-spacing: 3.5px; text-transform: uppercase; color: #f4c968;
+}
+.name.in { opacity: 1; transform: none; letter-spacing: -1px; }
+body.lit .name { color: #fff2cf; }
+.wish-hint, .voice-note {
+  color: rgba(255,245,218,.92); font-family: 'Nunito', sans-serif;
+  font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none;
+  text-shadow: 0 2px 12px rgba(0,0,0,.9);
+}
+#voiceAccess {
+  display:block; margin:12px auto 0; padding:11px 16px; opacity:0; pointer-events:none;
+  border:1px solid rgba(239,194,93,.9); border-radius:999px; background:rgba(40,13,20,.86);
+  color:#ffe5a8; font:800 13px 'Nunito',sans-serif; transition:opacity .25s ease,transform .25s ease;
+  transform:translateY(8px);
+}
+#voiceAccess.in { opacity:1; pointer-events:auto; transform:none; }
+#invite {
+  margin-top: 18px; min-width: 210px; padding: 16px 26px;
+  background: linear-gradient(145deg, #831e38, #4e0d20); color: #ffe5a8;
+  border: 1px solid rgba(239,194,93,.92); border-radius: 14px;
+  box-shadow: 0 14px 34px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.12);
+}
+#invite .word {
+  color: #ffe5a8; font-family: 'Nunito', sans-serif; font-size: 15px;
+  font-weight: 800; letter-spacing: .2px; text-transform: none;
+}
+#invite:active { transform: translateY(2px); background: #5d1027; }
+
+/* A closed letter is already waiting on the party table. It is a small DOM
+   envelope, not part of the room photograph, so it stays sharp and correctly
+   placed at every viewport size. */
+.table-letter {
+  position: absolute; right: clamp(16px, 7vw, 104px); bottom: clamp(16px, 3.5vh, 38px);
+  width: clamp(82px, 18vw, 128px); aspect-ratio: 1.48; z-index: 5;
+  transform: perspective(460px) rotateX(48deg) rotateZ(-8deg) translateY(8px); opacity: 0; pointer-events: none;
+  transition: opacity .55s ease 1.05s, transform .8s cubic-bezier(.2,.9,.25,1.1) 1.05s;
+  transform-origin: center bottom; filter: drop-shadow(0 12px 7px rgba(0,0,0,.72));
+}
+body.lit .table-letter { opacity: 1; transform: perspective(460px) rotateX(48deg) rotateZ(-8deg); }
+.table-letter .mini-back { position: absolute; inset: 0; border-radius: 3px 3px 7px 7px; background: linear-gradient(140deg,#fff6df,#dbc9a5); border: 1px solid rgba(104,70,34,.46); box-shadow: inset 0 1px rgba(255,255,255,.84); }
+.table-letter .mini-flap { position: absolute; inset: 0 0 43%; z-index: 2; background: linear-gradient(145deg,#fff9e8,#dfcda9); clip-path: polygon(0 0,100% 0,50% 100%); border-bottom: 1px solid rgba(104,70,34,.2); }
+.table-letter .mini-pocket { position: absolute; inset: 31% 0 0; z-index: 3; background: linear-gradient(145deg,#f8edd5,#d7c29b); clip-path: polygon(0 0,50% 45%,100% 0,100% 100%,0 100%); border-radius: 0 0 7px 7px; }
+.table-letter .mini-seal { position: absolute; z-index: 4; left: 50%; top: 44%; width: 18%; aspect-ratio: 1; transform: translate(-50%,-50%); border-radius: 50%; background: radial-gradient(circle at 35% 28%,#d85b58,#7b1520 72%); border:1px solid rgba(93,13,21,.6); box-shadow: 0 1px 3px rgba(0,0,0,.48),inset 0 1px rgba(255,196,179,.4); }
+
+#magic-confetti-root, .magic-confetti-canvas {
+  position: fixed; inset: 0; width: 100%; height: 100%; z-index: 999;
+  pointer-events: none;
+}
+
+#scroll {
+  position: fixed; inset: 0; z-index: 70; min-height: 100%; padding: 0;
+  display: block; background: #1a0d07 url('images/letter-desk-v1.png') center / cover fixed no-repeat;
+  transform: translateY(105%); transition: transform .72s cubic-bezier(.16,.84,.26,1), opacity .4s ease;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth;
+}
+#scroll::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 38%,transparent 32%,rgba(0,0,0,.26) 100%); }
+body.reading #scroll { transform: none; }
+.letter-scene { position: relative; z-index: 1; min-height: 100%; padding: clamp(32px,7vh,72px) 20px max(52px,env(safe-area-inset-bottom)); }
+
+/* Case and paper are intentionally separate physical layers. */
+.envelope-case {
+  position: fixed; z-index: 75; left: 50%; bottom: clamp(-118px,-13vh,-88px);
+  width: min(calc(100vw - 72px), 400px); aspect-ratio: 1.48; transform: translate(-50%,115%) scale(.94);
+  transition: transform .78s cubic-bezier(.16,.9,.24,1); filter: drop-shadow(0 28px 30px rgba(0,0,0,.62));
+  perspective: 900px; pointer-events: none;
+}
+body.reading .envelope-case { transform: translate(-50%,0) scale(1); }
+/* The envelope is a prop for the extraction only. Once the sheet is free,
+   it sinks out of the reading scene instead of covering the lower letter. */
+body.paper-pulled .envelope-case { animation: envelopeClear 2.15s cubic-bezier(.2,.8,.25,1) both; }
+@keyframes envelopeClear {
+  0%,64% { opacity:1; transform:translate(-50%,0) scale(1); }
+  100% { opacity:0; transform:translate(-50%,20%) scale(.94); }
+}
+.envelope-back { position: absolute; inset: 0; border-radius: 5px 5px 16px 16px; background: linear-gradient(145deg,#8b203c,#5b1026); border: 1px solid rgba(239,194,93,.7); box-shadow: inset 0 1px rgba(255,255,255,.14); }
+.envelope-lining { position: absolute; inset: 4px; background: repeating-linear-gradient(45deg,rgba(238,194,93,.35) 0 2px,rgba(255,240,196,.14) 2px 5px); clip-path: polygon(0 0,100% 0,50% 64%); }
+.envelope-flap { position: absolute; z-index: 76; inset: 0 0 44%; transform-origin: top center; background: linear-gradient(155deg,#922341,#641329); clip-path: polygon(0 0,100% 0,50% 100%); backface-visibility: hidden; transition: transform .78s cubic-bezier(.3,.75,.25,1),z-index 0s .4s; }
+body.envelope-open .envelope-flap { transform: rotateX(178deg); z-index: 71; }
+.envelope-pocket { position: absolute; z-index: 75; inset: 32% 0 0; background: linear-gradient(145deg,#831f3b,#520e22); clip-path: polygon(0 0,50% 46%,100% 0,100% 100%,0 100%); border-radius: 0 0 16px 16px; }
+.wax-seal { position: absolute; z-index: 77; left: 50%; top: 46%; width: 58px; aspect-ratio: 1; transform: translate(-50%,-50%); border-radius: 50%; background: radial-gradient(circle at 35% 28%,#f1cc6d,#aa701a 63%,#755016); border: 2px solid rgba(255,226,145,.52); box-shadow: 0 5px 12px rgba(0,0,0,.45),inset 0 0 0 5px rgba(103,58,5,.16); transition: opacity .25s ease,transform .35s ease; }
+body.envelope-open .wax-seal { opacity: 0; transform: translate(-50%,-50%) scale(.72); }
+
+.paper-pull {
+  position: relative; z-index: 74; width: min(calc(100vw - 40px),680px); margin: 0 auto;
+  opacity: 0; transform: translateY(76vh) rotate(2deg) scale(.98); transform-origin: top center;
+}
+body.paper-pulled .paper-pull { animation: paperPullBottom 2.15s cubic-bezier(.16,.9,.25,1) both; }
+@keyframes paperPullBottom {
+  0% { opacity:.35; transform:translateY(76vh) rotate(2deg) scale(.98); }
+  /* The sheet starts inside the open case, pauses long enough for the grasp
+     to read, then continues out onto the desk. */
+  18% { opacity:1; transform:translateY(68vh) rotate(1.7deg) scale(.985); }
+  100% { opacity:1; transform:none; }
+}
+.parchment {
+  position: relative; box-sizing: border-box; width: 100%; min-height: min(82vh,760px);
+  margin: 0; padding: clamp(48px,8vw,78px) clamp(28px,7vw,68px) clamp(54px,9vw,86px);
+  color: #30231a; background-color: #fbf2dc;
+  background-image: linear-gradient(rgba(255,255,255,.24),rgba(209,178,123,.08)), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.22'/%3E%3C/svg%3E");
+  border: 1px solid rgba(102,69,35,.34); border-radius: 2px; box-shadow: 0 28px 70px rgba(0,0,0,.48),inset 0 0 45px rgba(137,92,42,.08);
+}
+.parchment::before { content:''; position:absolute; inset:14px; border:1px solid rgba(122,81,38,.18); pointer-events:none; }
+.parchment::after { display: none; }
+.parchment > *, body.reading .parchment > * { opacity: 1; transform: none; transition: none; }
+.letter-body {
+  margin: 0 auto; max-width: 34em; overflow: visible; color: #30231a; text-align: center;
+  font-family: 'IM Fell English', Georgia, serif; font-size: clamp(18px,2.2vw,22px);
+  font-weight: 400; line-height: 1.62; text-shadow: none; overflow-wrap: anywhere;
+}
+.w, body.reading .w { opacity: 1; animation: none; }
+.cap { font: inherit; line-height: inherit; float: none; padding: 0; color: inherit; }
+.signoff {
+  margin: clamp(38px,7vh,72px) auto 0; max-width: 34em; color: #5e1c2d; text-align: center;
+  font-family: 'IM Fell English', Georgia, serif; font-size: clamp(19px,2.4vw,24px); font-style: italic;
+}
+.signoff span { display:block; margin-bottom:6px; color:#7e6b5e; font-family:'Nunito',sans-serif; font-size:11px; font-style:normal; font-weight:700; letter-spacing:.5px; text-transform:none; }
+.letter-hand { position:absolute; z-index:78; left:calc(100% - clamp(26px,2.8vw,38px)); top:clamp(4px,3.5vh,30px); width:min(58vw,320px); opacity:0; pointer-events:none; transform:translateX(105vw) rotate(-90deg); transform-origin:50% 50%; filter:drop-shadow(0 15px 12px rgba(0,0,0,.3)); -webkit-mask-image:linear-gradient(to bottom,#000 0 88%,transparent 100%); mask-image:linear-gradient(to bottom,#000 0 88%,transparent 100%); }
+.letter-hand-mobile { display:none; }
+body.hand-active .letter-hand { animation: handSideRelease 2.15s cubic-bezier(.2,.78,.25,1) both; }
+@keyframes handSideRelease {
+  0% { opacity:0; transform:translateX(105vw) rotate(-90deg); }
+  16% { opacity:1; transform:translateX(0) rotate(-90deg); }
+  70% { opacity:1; transform:translateX(0) rotate(-90deg); }
+  100% { opacity:0; transform:translateX(105vw) rotate(-90deg); }
+}
+.tail { position: relative; z-index:74; margin: 24px auto 0; text-align:center; }
+.tail p { color:rgba(255,246,224,.7); font-family:'Nunito',sans-serif; font-size:12px; letter-spacing:0; text-transform:none; }
+.parchment .tail {
+  margin: 34px auto 0; padding-top: 18px; width: min(100%, 360px);
+  border-top: 1px solid rgba(122,81,38,.2); opacity: .8;
+}
+.parchment .tail p {
+  color: #8d7559; font-family: 'Nunito', sans-serif; font-size: 11px;
+  font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase;
+}
+.tail p + p { margin-top: 12px; }
+.tail a { color: inherit; text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 2px; }
+.letter-scene.long-letter { padding-bottom: 230px; }
+#cue { z-index: 90; color: rgba(255,246,224,.72); }
+@media (max-height: 650px) {
+  .name { font-size: 30px; }
+  .cake-holder .cake-photo { max-height: 46vh; }
+  .wish-hint { margin-top: 4px; }
+  #invite { margin-top: 8px; padding: 13px 22px; }
+  .table-letter { width: 68px; }
+}
+@media (max-width: 699px) {
+  .cake-holder .cake-photo { max-height:46vh; }
+  .cake-classic .cake-photo { max-width:min(76vw,330px); }
+  .cake-cupcake .cake-photo { max-width:min(54vw,225px); max-height:46vh; }
+  .cake-sprinkle .cake-photo { max-width:min(62vw,285px); max-height:47vh; }
+  .cake-strawberry-shortcake { top:76px; }
+  .cake-black-forest { top:86px; }
+  .cake-lavender-heart { top:96px; }
+  .cake-lemon-meringue { top:104px; }
+  .cake-red-velvet { top:97px; }
+  .cake-macaron-party { top:71px; }
+  .cake-galaxy-mirror { top:93px; }
+  .cake-black-forest .cake-photo { width:330px; max-width:min(84vw,330px); }
+  .cake-lavender-heart .cake-photo { width:330px; max-width:min(84vw,330px); }
+  .cake-lemon-meringue .cake-photo { width:310px; max-width:min(80vw,310px); }
+  .cake-red-velvet .cake-photo { width:340px; max-width:min(86vw,340px); }
+  .cake-macaron-party .cake-photo { width:360px; max-width:min(88vw,360px); }
+  .cake-galaxy-mirror .cake-photo { width:330px; max-width:min(84vw,330px); }
+  #invite { margin-top:26px; }
+  /* Keep the tabletop envelope clear of the cake silhouette on narrow
+     screens; it sits in the foreground rather than peeking from behind it. */
+  .table-letter { right:clamp(8px,3vw,14px); bottom:-14px; }
+  .letter-hand-desktop { display:none; }
+  .letter-hand-mobile {
+    display:block; left:50%; top:clamp(-220px,-49vw,-156px); width:min(50vw,205px);
+    transform:translateX(-50%); transform-origin:center bottom;
+    -webkit-mask-image:linear-gradient(to bottom,#000 0 92%,transparent 100%);
+    mask-image:linear-gradient(to bottom,#000 0 92%,transparent 100%);
+  }
+  body.hand-active .letter-hand-mobile { animation:handMobilePull 2.15s cubic-bezier(.2,.78,.25,1) both; }
+  @keyframes handMobilePull {
+    0% { opacity:0; transform:translateX(-50%); }
+    16%,70% { opacity:1; transform:translateX(-50%); }
+    100% { opacity:0; transform:translate(-50%,-52vh); }
+  }
+}
+@media (min-width: 700px) {
+  /* The pinch point of this long arm is at 11% / 56% of the cutout. Pin it
+     to the paper's top-right edge so hand and sheet move as one object. */
+  .letter-hand-desktop { width:min(128vw,1180px); left:calc(100% - clamp(88px,8vw,110px)); top:clamp(-12px,-1vh,0px); transform:translate(-11%,-56%) translateX(120vw); transform-origin:11% 56%; -webkit-mask-image:none; mask-image:none; }
+  body.hand-active .letter-hand-desktop { animation:longLetterPull 2.15s cubic-bezier(.18,.82,.2,1) both; }
+  @keyframes longLetterPull {
+    0% { opacity:0; transform:translate(-11%,-56%) translate(120vw,-34px); }
+    6% { opacity:1; transform:translate(-11%,-56%) translate(32vw,-12px); }
+    18%,70% { opacity:1; transform:translate(-11%,-56%) translate(0,0); }
+    100% { opacity:0; transform:translate(-11%,-56%) translate(125vw,-26px); }
+  }
+}
+@media (min-width: 760px) { .letter-scene { padding-left: 48px; padding-right: 48px; } }
+@media (prefers-reduced-motion: reduce) {
+  .letter-hand { display:none !important; }
+  body.reading .envelope-case { transform:translate(-50%,12%) scale(.92); }
+  body.reading .envelope-flap { transform:rotateX(178deg); }
+  body.reading .paper-pull { opacity:1; transform:none; animation:none; }
+}
+
+.name::before { letter-spacing: normal; }#musicToggle{display:none!important}
+</style>
+<noscript><style>
+body { background: radial-gradient(120% 85% at 50% 20%, #FFF6DA 0%, #FFE7C2 46%, #EFCB98 100%); overflow: auto; }
+#vignette, #flash, #invite, #motes, #cue { display: none !important; }
+#stage { position: static; }
+.cake-holder { opacity: 1 !important; transform: none !important; filter: none !important; }
+.name { opacity: 1 !important; letter-spacing: 5px !important; }
+#scroll { transform: none !important; }
+.parchment > *, .tail { opacity: 1 !important; transform: none !important; }
+</style></noscript>
+</head>
+<body>
+<div id="vignette"></div>
+<div id="motes"></div>
+<div id="flash"></div>
+<div id="confetti"></div>
+<div id="magic-confetti-root"></div>
+<div id="cue">&#8964;</div>
+<div id="stage">
+  <p class="name" id="name" dir="auto" lang="he" data-birthday="יום הולדת שמח" style="letter-spacing:normal">שירן</p>
+
+  <div id="cakeWrap">
+    <div class="cake-holder cake-sprinkle dim" id="holder">
+      <img class="cake-photo" src="cakes/sprinkle-base.png" alt="" draggable="false"/>
+      <div id="bloom" style="left:47%;bottom:100%"></div>
+      <video id="flame" src="cakes/classic-flame.mp4" style="left:47%;bottom:100%;width:30%;transform:translate(-50%,15%)" autoplay loop muted playsinline></video>
+      <div id="wickSpark" style="left:47%;bottom:100%"></div>
+      <img id="lightingHand" src="images/candle-lighting-hand-v3.png" style="left:47%;bottom:100%" alt="" aria-hidden="true" draggable="false"/>
+      <div id="holdRing" style="left:47%;bottom:100%"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20"></circle></svg></div>
+      <div id="smoke" style="left:47%;bottom:100%"><div class="wisp"></div><div class="wisp"></div><div class="wisp"></div></div>
+    </div>
+    <div class="table-letter" aria-hidden="true">
+      <div class="mini-back"></div><div class="mini-flap"></div><div class="mini-pocket"></div><div class="mini-seal"></div>
+    </div>
+  </div>
+
+  <button id="invite">
+    <span class="word">Open the letter</span>
+    <span class="rule"></span>
+  </button>
+  <p class="wish-hint" id="wishHint" aria-live="polite">Make a wish</p>
+  <button id="voiceAccess" type="button">Allow microphone</button>
+
+  <div id="voiceRow">
+    <div class="bars"><i></i><i></i><i></i><i></i><i></i></div>
+    <span class="voice-note" id="voiceNote"></span>
+  </div>
+  
+  <audio id="music" preload="auto" src="music/happy-birthday.mp3"></audio>
+</div>
+
+<div id="scroll">
+  <div class="letter-scene">
+    <div class="envelope-case" aria-hidden="true">
+      <div class="envelope-back"><div class="envelope-lining"></div></div>
+      <div class="envelope-flap"></div>
+      <div class="envelope-pocket"></div>
+      <div class="wax-seal"></div>
+    </div>
+    <div class="paper-pull">
+      <article class="parchment" aria-label="Birthday letter">
+        <p class="letter-body" lang="he" dir="rtl" style="text-align:start;letter-spacing:normal"><span class="w cap" style="animation-delay:1400ms">י</span><span class="w" style="animation-delay:1400ms">ום</span> <span class="w" style="animation-delay:1462ms">הולדת</span> <span class="w" style="animation-delay:1524ms">שמח</span> <span class="w" style="animation-delay:1586ms">שירן</span> <span class="w" style="animation-delay:1648ms">אני</span> <span class="w" style="animation-delay:1710ms">מאחל</span> <span class="w" style="animation-delay:1772ms">לך</span> <span class="w" style="animation-delay:1834ms">כיף</span> <span class="w" style="animation-delay:1896ms">נועם</span> <span class="w" style="animation-delay:1958ms">ועפיפון</span> <span class="w" style="animation-delay:2020ms">יום</span> <span class="w" style="animation-delay:2082ms">הולדת</span></p>
+        <div class="signoff" dir="auto"><span>באהבה,</span>גיא</div>
+        <div class="tail"><p>Gone in 365 days</p><p><a href="https://play.google.com/store/apps/details?id=com.bdayapp.birthdayapp&amp;referrer=utm_source%3Dgreeting%26utm_medium%3Dweb" target="_blank" rel="noopener">Make your own</a></p></div>
+      </article>
+      <img class="letter-hand letter-hand-desktop" src="images/letter-pull-hand-v2.png" alt="" aria-hidden="true" draggable="false"/>
+      <img class="letter-hand letter-hand-mobile" src="images/letter-hand-mobile-v1.png" alt="" aria-hidden="true" draggable="false"/>
+    </div>
+  </div>
+</div>
+<p style="position:fixed;right:14px;bottom:10px;margin:0;z-index:20"><a href="/report/card" style="color:#fff;font:600 12px system-ui">Report this greeting</a></p>
+<button id="musicToggle" type="button" hidden style="position:fixed;left:12px;bottom:8px;z-index:95;margin:0;padding:6px 10px;border:0;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;font:600 12px system-ui;cursor:pointer">Music off</button>
+
+<script src="confetti.js" defer></script>
+<script nonce="n0nc3abcdef">
+(function () {
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var CELEBRATION = {"colors":["#58CC02","#FF4FA3","#FFC800","#1CB0F6","#FF4B4B","#A259FF","#FFFFFF"],"count":72};
+
+  var body   = document.body;
+  var name   = document.getElementById('name');
+  var wrap   = document.getElementById('cakeWrap');
+  var holder = document.getElementById('holder');
+  var bloom  = document.getElementById('bloom');
+  var flame  = document.getElementById('flame');
+  var flash  = document.getElementById('flash');
+  var invite = document.getElementById('invite');
+  var voice  = document.getElementById('voice');
+  var vRow   = document.getElementById('voiceRow');
+  var vNote  = document.getElementById('voiceNote');
+  var cue    = document.getElementById('cue');
+  var scroll = document.getElementById('scroll');
+  var wishHint = document.getElementById('wishHint');
+  var voiceAccess = document.getElementById('voiceAccess');
+  var holdRing = document.getElementById('holdRing');
+  var holdCircle = holdRing.querySelector('circle');
+
+  function after(ms, fn) { setTimeout(fn, reduced ? Math.min(ms, 50) : ms); }
+
+  // Birthday music. It asks to start as the page opens. Most browsers refuse
+  // a page sound until the visitor has touched it, so a refusal shows
+  // "Tap for music" and the next tap anywhere starts it.
+  //
+  // It is silent while the page listens for the breath: with the music in the
+  // microphone, a normal blow no longer stands out enough to be detected. When
+  // the candle goes out the song starts from the top.
+  var music = document.getElementById('music');
+  var musicToggle = document.getElementById('musicToggle');
+  var musicWanted = false;
+  var musicOff = false;
+  var musicHeld = false;
+  var musicFade = null;
+  function startMusic() {
+    if (!music || musicOff || musicHeld || music.ended || !music.paused) return;
+    musicWanted = true;
+    var p = music.play();
+    if (p && p.then) p.then(function () {
+      musicWanted = false;
+      musicToggle.textContent = 'Music off';
+      musicToggle.hidden = false;
+    }).catch(function (error) {
+      if (error && error.name === 'NotAllowedError' && !musicHeld) {
+        musicToggle.textContent = 'Tap for music';
+        musicToggle.hidden = false;
+      }
+    });
+  }
+  function holdMusic() {
+    if (!music) return;
+    musicHeld = true;
+    musicToggle.hidden = true;
+    var steps = 8;
+    musicFade = setInterval(function () {
+      music.volume = Math.max(0, --steps / 10); // iOS ignores volume; there it just stops below
+      if (steps > 0) return;
+      clearInterval(musicFade);
+      music.pause();
+      music.volume = 0.8;
+    }, 50);
+  }
+  if (music) {
+    music.volume = 0.8;
+    music.addEventListener('ended', function () { musicToggle.hidden = true; });
+    musicToggle.addEventListener('click', function () {
+      if (musicWanted) return; // "Tap for music": the document handler below starts it
+      musicOff = true; music.pause(); musicToggle.hidden = true;
+    });
+    document.addEventListener('click', function () { if (musicWanted) startMusic(); });
+    startMusic();
+    if (voice) {
+      // The recorded message always wins. iOS ignores volume changes, so
+      // there the music steps aside completely and returns afterwards.
+      voice.addEventListener('play', function () { music.volume = 0.2; if (music.volume > 0.5) music.pause(); });
+      var restoreMusic = function () {
+        music.volume = 0.8;
+        if (music.paused && music.currentTime > 0 && !music.ended && !musicOff) music.play().catch(function () {});
+      };
+      voice.addEventListener('ended', restoreMusic);
+      voice.addEventListener('pause', restoreMusic);
+    }
+  }
+
+  body.classList.add('awaiting-permission');
+
+  flame.play().catch(function () {}); // autoplay can still need a nudge on some mobile browsers
+  if (reduced) flame.pause();
+
+  var started = false;
+  function tryVoice() {
+    if (!voice || started) return;
+    vRow.classList.add('in');
+    voice.addEventListener('play', function () { started = true; vRow.classList.add('on'); vNote.textContent = ''; });
+    voice.addEventListener('ended', function () { vRow.classList.remove('on', 'in'); });
+    voice.addEventListener('error', function () { vRow.classList.remove('in'); });
+    var p = voice.play();
+    if (p && p.catch) p.catch(function () { vNote.textContent = 'Sound → tap below'; });
+  }
+
+  // The letter stays behind the candle until it has been extinguished by a
+  // detected breath after microphone access is granted.
+  var gated = !!invite;
+  var blownOut = false;
+  var stopBreath = null;
+  var experienceStarted = false;
+  var permissionAttemptInFlight = false;
+  var microphoneAvailable = null;
+  var fallbackTimer = null;
+  var resumeAudio = null;
+  var voiceCueActive = false;
+  var voicePermissionGranted = false;
+  // The microphone remains the primary interaction. Once it has had time to
+  // listen, the candle itself becomes the accessible, no-dead-end fallback.
+  var manualFallbackArmed = false;
+
+  function revealInvite() {
+    if (invite) invite.classList.add('in');
+  }
+
+  function blowOut(reason) {
+    // A candle may only go out through the analyser, or via the visible
+    // fallback button after the browser has explicitly said a microphone is
+    // unavailable. Accidental screen touches and motion must never count.
+    if (blownOut || (reason !== 'voice' && reason !== 'fallback' && reason !== 'manual')) return;
+    if (reason === 'voice' && !voicePermissionGranted) return;
+    if (reason === 'fallback' && microphoneAvailable !== false) return;
+    if (reason === 'manual' && !manualFallbackArmed) return;
+    blownOut = true;
+    holder.classList.add('blown');
+    if (wishHint) { wishHint.classList.remove('waiting'); wishHint.classList.remove('in'); }
+    if (music) {
+      clearInterval(musicFade);
+      musicHeld = false;
+      music.volume = 0.8;
+      if (music.paused) music.currentTime = 0;
+      startMusic(); // before the microphone is released
+    }
+    if (stopBreath) stopBreath();
+    flame.pause();
+    // Make extinguishing independent of an in-flight CSS/video frame.
+    flame.style.opacity = '0';
+    flame.style.display = 'none';
+    bloom.style.opacity = '0';
+    window.dispatchEvent(new CustomEvent('birthday:celebrate', { detail: { kind: 'candle', colors: CELEBRATION.colors, particleCount: CELEBRATION.count } }));
+    if (gated) after(450, revealInvite); // a beat for the smoke to clear
+  }
+
+  /**
+   * Asks for the microphone and listens for a blow.
+   * done(result) distinguishes an unsupported microphone from a permission
+   * denial. A denial may be retried from a fresh user gesture; unsupported
+   * hardware gets the visible candle fallback.
+   */
+  function startBreathListener(gestureAudioContext, done) {
+    function settled(result) { if (done) { var d = done; done = null; d(result); } }
+    if (blownOut || stopBreath || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      settled('unavailable');
+      return;
+    }
+    // Start with the best signal for breath, then retry plain audio for older
+    // browsers that reject one of the optional processing constraints.
+    function openMicrophone() {
+      return navigator.mediaDevices.getUserMedia({
+      // The browser's own voice processing is tuned to destroy exactly what we
+      // are listening for. Noise suppression classifies breath as background
+      // hiss and removes it; auto gain flattens the very jump in level that
+      // marks the blow. With them left on — the default — a real blow can
+      // reach the analyser as something close to silence, which is why this
+      // never fired.
+      //
+      // These are ideal rather than false: a bare boolean is an exact
+      // constraint, and plenty of phones' built-in mics can't actually turn
+      // off echo cancellation. Asking for it as exact made getUserMedia
+      // reject with OverconstrainedError on those devices — after the
+      // permission prompt, silently, straight into the catch below — so the
+      // mic was granted but never actually listening.
+      audio: {
+        echoCancellation: { ideal: false },
+        noiseSuppression: { ideal: false },
+        autoGainControl: { ideal: false },
+        channelCount: { ideal: 1 },
+      },
+      }).catch(function (error) {
+        // Retry bare audio only when optional constraints are unsupported.
+        // Retrying a denial immediately is noisy and can hide the real state.
+        var name = String(error && error.name || '');
+        if (name === 'OverconstrainedError' || name === 'TypeError') {
+          return navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+        throw error;
+      });
+    }
+
+    openMicrophone().then(function (stream) {
+      if (blownOut) { stream.getTracks().forEach(function (t) { t.stop(); }); settled('unavailable'); return; }
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) { stream.getTracks().forEach(function (t) { t.stop(); }); settled('unavailable'); return; }
+      // On Safari a gesture-created context can be passed in; other browsers
+      // can create it here after microphone access has been granted.
+      var ctx = gestureAudioContext || new Ctx();
+      // Some mobile browsers grant the stream but leave AudioContext suspended
+      // after their native permission sheet closes. Keep trying briefly so the
+      // analyser cannot remain silently disconnected from the granted mic.
+      function resumeContext() {
+        if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+      }
+      resumeAudio = resumeContext;
+      resumeContext();
+      var resumeTimer = setInterval(resumeContext, 700);
+      settled('granted');
+      var source = ctx.createMediaStreamSource(stream);
+      var analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0;
+      // Float data, not byte: getByteFrequencyData hands back dB values
+      // squashed into 0..255, which hides how far a spectral line stands
+      // above its neighbours.
+      analyser.minDecibels = -100;
+      analyser.maxDecibels = -10;
+      source.connect(analyser);
+      var timeData = new Float32Array(analyser.fftSize);
+      var freqDb = new Float32Array(analyser.frequencyBinCount);
+      var mags = new Float32Array(analyser.frequencyBinCount);
+      var raf = null;
+      var listeningNudge = null;
+      stopBreath = function () {
+        if (raf) cancelAnimationFrame(raf);
+        if (listeningNudge) clearTimeout(listeningNudge);
+        clearInterval(resumeTimer);
+        resumeAudio = null;
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        source.disconnect();
+        analyser.disconnect();
+        ctx.close().catch(function () {});
+      };
+
+      listeningNudge = setTimeout(function () {
+        if (!blownOut && stopBreath && wishHint) {
+          manualFallbackArmed = true;
+          holder.classList.add('manual-fallback');
+          wishHint.textContent = 'Still listening. Blow again, or tap the candle to continue.';
+        }
+      }, 6000);
+
+      var binHz = ctx.sampleRate / analyser.fftSize;
+
+      // A blow is recognised by what it is not: anything that rises clearly
+      // above the room and keeps going counts, unless it is a voice or music.
+      // The earlier rule asked the sound to look like hiss. That threw away
+      // the most common blow of all, air landing on the microphone itself,
+      // which arrives as a low, gusty rumble.
+
+      // Tuning. Levels are RMS, where 1 is the loudest the microphone reports.
+      var FLOOR = 0.004;        // nothing quieter than this can be a blow
+      var RATIO = 1.8;          // how far above the room a blow must rise
+      var NOISE_CEILING = 0.12; // the room is never assumed to be louder than this
+      // Microphone gain can take a moment to settle after the permission
+      // prompt; that ramp once put candles out in a silent room. Nothing is
+      // judged until it has passed, and only then is the visitor asked to blow.
+      var WARMUP_MS = 1800;
+      var REQUIRED_MS = 220;    // how much blowing puts the candle out
+      var VOICE_MATCH = 0.45, VOICE_RISE = 0.35, LINE = 3, TONAL_SHARE = 0.35;
+
+      // A voice repeats at the speaker's pitch, so it matches a copy of itself
+      // shifted by one period far better than a copy shifted by half of one.
+      // Moving air has no pitch. The low end is turned down first (each sample
+      // minus the one before), because rumble alone can look periodic over a
+      // window this short.
+      var STEP = Math.max(1, Math.round(ctx.sampleRate / 12000));
+      var small = new Float32Array(Math.floor(timeData.length / STEP) - 1);
+      var MIN_LAG = Math.floor(ctx.sampleRate / STEP / 400);
+      var MAX_LAG = Math.min(small.length >> 1, Math.ceil(ctx.sampleRate / STEP / 75));
+      function voiced() {
+        var n = small.length, previous = 0, i, j, lag;
+        for (i = 0; i <= n; i++) {
+          var sum = 0;
+          for (j = 0; j < STEP; j++) sum += timeData[i * STEP + j];
+          if (i) small[i - 1] = sum - previous;
+          previous = sum;
+        }
+        var lowest = 1, best = 0, dip = 1;
+        for (lag = 1; lag <= MAX_LAG; lag++) {
+          var dot = 0, left = 0, right = 0;
+          for (i = 0; i + lag < n; i++) {
+            dot += small[i] * small[i + lag];
+            left += small[i] * small[i];
+            right += small[i + lag] * small[i + lag];
+          }
+          var match = dot / Math.sqrt(left * right + 1e-20);
+          if (match < lowest) lowest = match;
+          if (lag >= MIN_LAG && match > best) { best = match; dip = lowest; }
+        }
+        return best > VOICE_MATCH && best - dip > VOICE_RISE;
+      }
+
+      // Music and high voices put their energy into a few sharp spectral
+      // lines; moving air spreads it smoothly. A line is a bin standing well
+      // above its neighbourhood, and the sound is tonal when lines carry a
+      // large share of the energy between 200 Hz and 6 kHz.
+      var REACH = 12, GUARD = 3; // neighbourhood in bins, skipping the line's own skirt
+      var LO = Math.max(REACH, Math.round(200 / binHz));
+      var HI = Math.min(freqDb.length - 1 - REACH, Math.round(6000 / binHz));
+      function tonal() {
+        analyser.getFloatFrequencyData(freqDb);
+        var b, total = 0, lines = 0;
+        for (b = LO - REACH; b <= HI + REACH; b++) mags[b] = freqDb[b] > -160 ? Math.pow(10, freqDb[b] / 20) : 1e-8;
+        for (b = LO; b <= HI; b++) {
+          var around = 0;
+          for (var k = GUARD + 1; k <= REACH; k++) around += mags[b - k] + mags[b + k];
+          around /= 2 * (REACH - GUARD);
+          var power = mags[b] * mags[b];
+          total += power;
+          if (mags[b] > LINE * around) lines += power;
+        }
+        return total > 0 && lines / total > TONAL_SHARE;
+      }
+
+      function clock() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+      function follow(ms, tau) { return 1 - Math.exp(-ms / tau); } // smoothing that ignores the frame rate
+      var elapsed = 0;
+      var baseline = 0;
+      var blownMs = 0;
+      var asked = false;
+      var last = clock();
+
+      (function tick() {
+        var now = clock();
+        var dt = Math.min(100, now - last); // a backgrounded tab shouldn't bank credit
+        last = now;
+
+        analyser.getFloatTimeDomainData(timeData);
+        var sum = 0;
+        for (var i = 0; i < timeData.length; i++) sum += timeData[i] * timeData[i];
+        var rms = Math.sqrt(sum / timeData.length);
+
+        elapsed += dt;
+        if (elapsed < WARMUP_MS) {
+          baseline = baseline ? baseline + (rms - baseline) * follow(dt, 100) : rms;
+          if (baseline > NOISE_CEILING) baseline = NOISE_CEILING;
+          raf = requestAnimationFrame(tick);
+          return;
+        }
+        if (!asked) {
+          asked = true;
+          if (wishHint) { wishHint.textContent = 'Blow the candle!'; wishHint.classList.add('in', 'waiting'); }
+        }
+
+        var loud = rms > Math.max(FLOOR, baseline * RATIO);
+        // The room level drops at once, rises slowly, and all but stands
+        // still during a possible blow, so blowing never becomes "normal".
+        baseline += (rms - baseline) * follow(dt, loud ? 6000 : rms < baseline ? 80 : 300);
+        if (baseline > NOISE_CEILING) baseline = NOISE_CEILING;
+
+        // Credit builds while air is moving, drains gently in the gaps
+        // between gusts, and drains fast on a voice or music, so talking
+        // never adds up to a blow.
+        if (!loud) blownMs -= dt * 0.5;
+        else if (voiced() || tonal()) blownMs -= dt * 2;
+        else blownMs += dt;
+        if (blownMs < 0) blownMs = 0;
+        if (blownMs >= REQUIRED_MS) { blowOut('voice'); return; }
+        raf = requestAnimationFrame(tick);
+      })();
+    }).catch(function (error) {
+      var name = String(error && error.name || '');
+      settled(name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'NotSupportedError' ? 'unavailable' : 'denied');
+    });
+  }
+
+  function beginExperience() {
+    if (experienceStarted) return;
+    experienceStarted = true;
+    if (fallbackTimer) clearTimeout(fallbackTimer);
+    body.classList.remove('awaiting-permission');
+    start();
+  }
+
+  function requestMicrophone() {
+    if (!voiceCueActive || permissionAttemptInFlight || voicePermissionGranted || blownOut) return;
+    permissionAttemptInFlight = true;
+    startBreathListener(null, function (result) {
+      permissionAttemptInFlight = false;
+      if (result === 'granted') {
+        microphoneAvailable = true;
+        voicePermissionGranted = true;
+        holdMusic();
+        body.classList.remove('voice-required');
+        if (voiceAccess) voiceAccess.classList.remove('in');
+        if (wishHint) { wishHint.textContent = 'Make a wish!'; wishHint.classList.add('in'); wishHint.classList.remove('waiting'); }
+        return;
+      }
+      if (result === 'unavailable') {
+        microphoneAvailable = false;
+        manualFallbackArmed = true;
+        holder.classList.add('manual-fallback');
+        body.classList.add('voice-required');
+        if (wishHint) { wishHint.textContent = 'Microphone unavailable. Tap the candle to turn it off.'; wishHint.classList.add('in'); wishHint.classList.remove('waiting'); }
+        if (voiceAccess) { voiceAccess.textContent = 'Turn off candle'; voiceAccess.classList.add('in'); }
+        return;
+      }
+      // Permission may have been denied just once, or blocked in browser
+      // settings. Keep retry available from a genuine user gesture, and arm
+      // the candle tap so a blocked microphone is never a dead end.
+      microphoneAvailable = null;
+      manualFallbackArmed = true;
+      holder.classList.add('manual-fallback');
+      body.classList.add('voice-required');
+      if (wishHint) { wishHint.textContent = 'Allow the microphone to blow it out, or tap the candle to continue.'; wishHint.classList.add('in'); wishHint.classList.remove('waiting'); }
+      if (voiceAccess) { voiceAccess.textContent = 'Try microphone again'; voiceAccess.classList.add('in'); }
+    });
+  }
+
+  if (voiceAccess) voiceAccess.addEventListener('click', function () {
+    if (microphoneAvailable === false) blowOut('fallback');
+    else requestMicrophone();
+  });
+
+  holder.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  holder.addEventListener('click', function () {
+    // A normal tap is ignored while the wish and microphone prompt are in
+    // progress. After the listening nudge, a tap is an explicit fallback for
+    // devices whose browser exposes a stream but never supplies analyser data.
+    if (manualFallbackArmed) blowOut('manual');
+  });
+
+  function ignite() {
+    body.classList.add('lit', 'candle-unlit');
+    body.classList.remove('title-beat');
+    holder.classList.add('in');
+    holder.classList.remove('dim');
+    window.dispatchEvent(new CustomEvent('birthday:celebrate', { detail: { kind: 'reveal', colors: CELEBRATION.colors, particleCount: CELEBRATION.count } }));
+    // Give the first confetti burst room to breathe before the hand arrives.
+    after(3000, function () {
+      body.classList.remove('candle-unlit');
+      body.classList.add('candle-lighting');
+      after(1080, function () {
+        body.classList.add('candle-struck');
+        if (!reduced) flash.classList.add('go');
+      });
+      after(2450, function () {
+        body.classList.remove('candle-lighting', 'candle-struck');
+        if (flame.paused) flame.play().catch(function () {});
+        // Keep the moment readable: the candle settles, then there is a
+        // complete second to make a wish before asking for the microphone.
+        after(1000, function () {
+          if (!wishHint) return;
+          wishHint.textContent = 'Make a wish!';
+          wishHint.classList.add('in');
+          wishHint.classList.remove('waiting');
+        });
+        after(4000, function () {
+          voiceCueActive = true;
+          manualFallbackArmed = false;
+          holder.classList.remove('manual-fallback');
+          requestMicrophone(); // the hint becomes "Blow the candle!" once the page is really listening
+        });
+      });
+    });
+  }
+
+  function start() {
+    // The greeting is the first visual beat after the real permission gate.
+    body.classList.add('title-beat');
+    name.classList.add('in');
+    after(1100, ignite);
+  }
+
+  /* Movement II: cut to the desk, open the case, and let the hand pull the
+     independent paper sheet free. Long paper remains normal document flow so
+     the page itself scrolls instead of trapping the message in a tiny box. */
+  function openLetter() {
+    tryVoice();
+    if (voice && voice.paused && !started) { var q = voice.play(); if (q && q.catch) q.catch(function () {}); }
+    body.classList.add('reading');
+    window.dispatchEvent(new CustomEvent('birthday:clear-confetti'));
+    after(300, function () { body.classList.add('envelope-open'); });
+    after(440, function () { body.classList.add('hand-active', 'paper-pulled'); });
+    after(2850, function () {
+      // Only nudge if there is genuinely more letter below the fold.
+      if (scroll.scrollHeight - scroll.clientHeight > 80) cue.classList.add('in');
+    });
+    // The candle is behind us now — release the microphone rather than leave
+    // them listening under a page the visitor is no longer looking at.
+    if (stopBreath) stopBreath();
+  }
+
+  if (invite) invite.addEventListener('click', openLetter, { once: true });
+
+  scroll.addEventListener('scroll', function () {
+    if (scroll.scrollTop > 40) cue.classList.remove('in');
+  }, { passive: true });
+
+  // Some mobile browsers allow a permission retry only from a real gesture.
+  // The button shown after a denial is the primary retry control; this makes
+  // an in-progress page tap helpful without pretending to own browser UI.
+  document.addEventListener('pointerdown', function () {
+    if (resumeAudio) resumeAudio();
+    if (voiceCueActive && !voicePermissionGranted) requestMicrophone();
+  }, { passive: true });
+
+  window.addEventListener('focus', function () {
+    if (voiceCueActive && !voicePermissionGranted && !permissionAttemptInFlight) requestMicrophone();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && voiceCueActive && !voicePermissionGranted && !permissionAttemptInFlight) requestMicrophone();
+  });
+
+  // The opening begins in darkness without an app-created permission screen;
+  // the native microphone request happens only after the wish beat above.
+  after(0, beginExperience);
+})();
+</script>
+</body>
+</html>
